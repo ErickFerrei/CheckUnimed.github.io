@@ -23,6 +23,9 @@
   .pa .tit small { display: inline-block; background: #e6f5ee; color: var(--verde-esc); font-weight: bold;
                    font-size: 12px; padding: 3px 10px; border-radius: 99px; }
   .pa .tit h1 { font-size: 24px; margin: 6px 0 0; color: var(--preto); }
+  .pa .speed { display: block; text-align: center; background: var(--verde); color: #fff; font-weight: bold;
+               text-decoration: none; padding: 14px 18px; border-radius: 10px; margin: 6px 0 10px; }
+  .pa .speed:hover { background: var(--verde-esc); }
   .pa .menu { display: grid; gap: 12px; }
   .pa .opcao { display: flex; align-items: center; gap: 14px; width: 100%; padding: 18px; border-radius: 12px;
                border: 2px solid #e1e6ea; background: #fff; cursor: pointer; text-align: left; font: inherit; color: inherit; }
@@ -41,13 +44,15 @@
   .pa ol { padding-left: 22px; }
   .pa .aviso { background: #f3fbf6; border: 1px solid #bfe5d1; border-radius: 8px; padding: 10px; }
   .pa label.c { display: block; font-weight: bold; margin: 10px 0 4px; }
-  .pa input[type=text], .pa input[type=password], .pa input[type=date], .pa input[type=time], .pa textarea {
+  .pa input[type=text], .pa input[type=password], .pa input[type=date], .pa input[type=time], .pa textarea, .pa select {
     width: 100%; padding: 9px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit; }
-  .pa input:focus, .pa textarea:focus { outline: 2px solid var(--verde); }
+  .pa select { background: #fff; cursor: pointer; }
+  .pa input:focus, .pa textarea:focus, .pa select:focus { outline: 2px solid var(--verde); }
   .pa input[readonly] { background: #f1f3f5; color: #666; }
   .pa input[type=radio], .pa input[type=checkbox] { accent-color: var(--verde); }
   .pa .item { border-bottom: 1px solid #e3e3e3; padding: 14px 0; }
   .pa .item > b { display: block; margin-bottom: 8px; font-size: 16px; }
+  .pa .grupo { margin-top: 22px; padding: 8px 12px; background: #e8f6ef; border-left: 4px solid var(--verde); border-radius: 6px; font-weight: 700; font-size: 15px; color: #00774c; text-transform: uppercase; letter-spacing: .3px; }
   /* Opções como botões grandes de toque */
   .pa .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: stretch; }
   .pa .seg label { margin: 0; vertical-align: top; }
@@ -84,6 +89,7 @@
   .pa .grade-id, .pa .grade-obs { display: grid; grid-template-columns: 1fr; column-gap: 16px; }
   .pa #redes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .pa #redes .card { margin: 0; }
+  .pa #redes .local { font-size: 17px; font-weight: 700; color: #00774c; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1px solid #e1e6ea; }
   .pa .grade-bt { display: grid; gap: 0 12px; }
 
   /* Tablet (a partir de 640px) */
@@ -141,7 +147,7 @@
 
   <!-- ===== TELA INICIAL ===== -->
   <div id="telaMenu" class="menu">
-    <button class="opcao" onclick="mostrar('telaWifi')">
+    <button class="opcao" onclick="abrirWifi()">
       <span class="ic">📶</span>
       <span><b>Conectar ao Wi-Fi</b><span class="s">Rede e senha para visitantes</span></span>
     </button>
@@ -159,6 +165,8 @@
     <h2>Como conectar</h2>
     <ol id="passos"></ol>
     <div id="obsWifi" class="aviso" hidden></div>
+    <h2>Teste de velocidade</h2>
+    <a class="speed" href="https://www.speedtest.net/pt" target="_blank" rel="noopener">⚡ Testar velocidade da internet (Speedtest)</a>
   </div>
 
   <!-- ===== SENHA DO CHECKLIST ===== -->
@@ -167,7 +175,7 @@
     <div class="card senha">
       <div style="font-size:34px">🔒</div>
       <h2 style="border:0;margin:6px 0">Acesso restrito</h2>
-      <p style="color:#5f6b78;margin-top:0">O checklist é exclusivo para colaboradores. Digite a senha para continuar.</p>
+      <p id="txtSenha" style="color:#5f6b78;margin-top:0">O checklist é exclusivo para colaboradores. Digite a senha para continuar.</p>
       <input type="password" id="senha" placeholder="Senha" autocomplete="current-password"
              onkeydown="if(event.key==='Enter'){event.preventDefault();entrar();}">
       <div id="msgSenha" class="msg"></div>
@@ -184,7 +192,7 @@
         <div><label class="c">Nome completo do responsável *</label><input type="text" id="nome"></div>
         <div><label class="c">Empresa / equipe *</label><input type="text" id="empresa"></div>
         <div><label class="c">Unidade</label><input type="text" id="unidade" readonly></div>
-        <div><label class="c">Auditório</label><input type="text" id="auditorio" readonly></div>
+        <div><label class="c" for="auditorio">Auditório *</label><select id="auditorio" onchange="escolherLocal(this.value)"></select></div>
         <div class="duas">
           <div><label class="c">Data *</label><input type="date" id="data"></div>
           <div><label class="c">Horário *</label><input type="time" id="hora"></div>
@@ -631,16 +639,27 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 </script>
 <script>
 /* ====================== CONFIGURAÇÃO — altere só aqui ====================== */
-var AUDITORIO = "Auditório 01";
+// Locais que aparecem no cabeçalho. LOCAL_PADRAO é o que abre selecionado na primeira visita.
+var LOCAIS = ["Sede Administrativa", "Hospital Unimed Farol", "CIAS"];
+var LOCAL_PADRAO = "Sede Administrativa";
+var AUDITORIO = "Auditório"; // é completado com o local escolhido (ex.: "Auditório - CIAS")
+var LOCAL = LOCAL_PADRAO;
 var UNIDADE   = "Unimed Maceió";
 var EMAIL     = "checklist.auditorios@exemplo.com.br";
 
-// Senha para abrir o checklist. Deixe "" (vazio) para não pedir senha.
-var SENHA_CHECKLIST = "1234";
+// As senhas ficam guardadas só como hash PBKDF2-SHA256 (com sal e 310.000 iterações), nunca em texto.
+// Para trocar uma senha: abra a página, aperte F12 > Console, digite  gerarHashSenha("NovaSenha")
+// e cole o resultado aqui. Use null para não pedir senha.
+var SENHA_CHECKLIST = { sal: "b1883808db2dcdb262e9c48d9e90a622", hash: "80a21877063afe8b9e368fafd2e380786b6ce76d4323199ccfab2abcfed4a55d" };
+var SENHA_WIFI      = { sal: "9cdd0e9869187b895a698a13e41109ad", hash: "4a50059943360334ebc00c3ea73a4aae80b42b4fb73b1637ab45b2554c7718de" };
+var ITERACOES_SENHA = 310000;
 
 // Somente redes de VISITANTES (este código fica visível para quem abrir a página)
+// Padrão: local (igual ao nome em LOCAIS), nome da rede e senha.
 var REDES = [
-  { nome: "Unimed-Visitantes", senha: "BemVindo2026", obs: "Rede para participantes." }
+  { local: "Hospital Unimed Farol", nome: "AUDITORIO",      senha: "UniAud$%#78" },
+  { local: "Sede Administrativa",   nome: "AUDITORIO_SEDE", senha: "UniSed$%#45" }, // fictícia, substituir pela real
+  { local: "CIAS",                  nome: "AUDITORIO_CIAS", senha: "UniCia$%#62" }  // fictícia, substituir pela real
 ];
 var PASSOS = [
   "Abra as configurações de Wi-Fi do celular ou notebook.",
@@ -650,10 +669,60 @@ var PASSOS = [
 ];
 var OBS_WIFI = "Em caso de problema na conexão, procure a recepção.";
 
-var ITENS = [
-  "Conexão Wi-Fi", "Acesso à internet", "Projetor", "Computador", "Sistema de áudio",
-  "Microfones", "Iluminação", "Tomadas", "Organização do ambiente", "Condições gerais do auditório"
+// Itens do checklist, organizados por grupo. Para incluir/remover, edite as listas abaixo.
+var GRUPOS = [
+  { titulo: "Equipamento de som", itens: [
+    "Caixas de som ligadas e funcionando (sem chiado ou falhas)",
+    "Mesa de som / amplificador",
+    "Microfones sem fio (pilhas/baterias carregadas)",
+    "Microfones com fio",
+    "Placa de áudio (interface) reconhecida pelo notebook",
+    "Cabos e conexões de áudio",
+    "Volume e retorno ajustados"
+  ]},
+  { titulo: "Projeção", itens: [
+    "Datashow / projetor liga e exibe imagem",
+    "Foco, brilho e enquadramento da imagem",
+    "Cabos HDMI/VGA e adaptadores",
+    "Controle remoto do datashow",
+    "Tela de projeção"
+  ]},
+  { titulo: "Notebook", itens: [
+    "Notebook liga e está com carregador conectado",
+    "Login e acesso do usuário funcionando",
+    "Saída de vídeo para o datashow (espelhar/estender)",
+    "Saída de áudio configurada corretamente",
+    "Passador de slides / apresentador"
+  ]},
+  { titulo: "Rede e internet", itens: [
+    "Pontos de rede (cabo) funcionando",
+    "Wi-Fi conectado e estável",
+    "Velocidade de internet adequada"
+  ]},
+  { titulo: "Webcam e transmissão", itens: [
+    "Webcam conectada e com bom enquadramento",
+    "OBS configurado (cenas, fontes de vídeo e áudio)",
+    "Áudio dos microfones captado no OBS / transmissão"
+  ]},
+  { titulo: "Energia", itens: [
+    "Pontos de tomada funcionando",
+    "Extensões e filtros de linha",
+    "Nobreak (se houver)"
+  ]},
+  { titulo: "Validação da sala e teste", itens: [
+    "Validação do link da sala (Teams / Zoom / Meet)",
+    "Compartilhamento de tela testado",
+    "Teste completo de som e imagem realizado antes do evento"
+  ]},
+  { titulo: "Ambiente", itens: [
+    "Iluminação",
+    "Climatização (ar-condicionado)",
+    "Organização do ambiente",
+    "Condições gerais do auditório"
+  ]}
 ];
+var ITENS = [], GRUPO_DO_ITEM = [];
+GRUPOS.forEach(function (g, gi) { g.itens.forEach(function (n) { ITENS.push(n); GRUPO_DO_ITEM.push(gi); }); });
 /* ========================================================================== */
 
 var $ = function (id) { return document.getElementById(id); };
@@ -662,26 +731,79 @@ var LOGO_POSITIVO = document.querySelector(".pa img.pos").src;
 
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-var liberado = false;
+var liberado = { telaCheck: false, telaWifi: false };
+var SENHAS = { telaCheck: SENHA_CHECKLIST, telaWifi: SENHA_WIFI };
+var destino = "telaCheck";
 
-function abrirChecklist() {
-  if (!SENHA_CHECKLIST || liberado) { mostrar("telaCheck"); return; }
+function abrirProtegido(tela, texto) {
+  if (!SENHAS[tela] || liberado[tela]) { mostrar(tela); return; }
+  destino = tela;
+  $("txtSenha").textContent = texto;
   $("senha").value = "";
   $("msgSenha").className = "msg";
   mostrar("telaSenha");
   $("senha").focus();
 }
 
+function abrirChecklist() {
+  abrirProtegido("telaCheck", "O checklist é exclusivo para colaboradores. Digite a senha para continuar.");
+}
+
+function abrirWifi() {
+  abrirProtegido("telaWifi", "Digite a senha de acesso para ver os dados do Wi-Fi.");
+}
+
+/* ---------- Senha: PBKDF2-SHA256 (Web Crypto) ---------- */
+function hexParaBytes(h) { var b = new Uint8Array(h.length / 2); for (var i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i * 2, 2), 16); return b; }
+function bytesParaHex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+
+function pbkdf2(senha, salHex) {
+  var sub = window.crypto && window.crypto.subtle;
+  if (!sub) return Promise.reject(new Error("sem Web Crypto"));
+  return sub.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveBits"])
+    .then(function (chave) {
+      return sub.deriveBits({ name: "PBKDF2", salt: hexParaBytes(salHex), iterations: ITERACOES_SENHA, hash: "SHA-256" }, chave, 256);
+    })
+    .then(bytesParaHex);
+}
+
+// Comparação sem atalho (tempo constante)
+function iguais(a, b) { if (a.length !== b.length) return false; var d = 0; for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+
+// Utilitário para gerar o hash de uma nova senha (usar no Console do navegador)
+function gerarHashSenha(senha) {
+  var sal = bytesParaHex(window.crypto.getRandomValues(new Uint8Array(16)));
+  return pbkdf2(senha, sal).then(function (h) {
+    var txt = '{ sal: "' + sal + '", hash: "' + h + '" }';
+    console.log(txt);
+    return txt;
+  });
+}
+
+var verificando = false;
 function entrar() {
-  if ($("senha").value === SENHA_CHECKLIST) {
-    liberado = true;          // vale até a página ser recarregada
-    mostrar("telaCheck");
-  } else {
+  if (verificando) return;
+  var cfg = SENHAS[destino];
+  verificando = true;
+  $("msgSenha").className = "msg";
+  $("msgSenha").textContent = "Verificando...";
+  pbkdf2($("senha").value, cfg.sal).then(function (h) {
+    verificando = false;
+    if (iguais(h, cfg.hash)) {
+      liberado[destino] = true; // vale até a página ser recarregada
+      $("msgSenha").textContent = "";
+      mostrar(destino);
+    } else {
+      $("msgSenha").className = "msg ruim";
+      $("msgSenha").textContent = "Senha incorreta. Tente novamente.";
+      $("senha").value = "";
+      $("senha").focus();
+    }
+  }, function () {
+    verificando = false;
     $("msgSenha").className = "msg ruim";
-    $("msgSenha").textContent = "Senha incorreta. Tente novamente.";
-    $("senha").value = "";
-    $("senha").focus();
-  }
+    $("msgSenha").textContent = "Este navegador não permite verificar a senha. Abra a página pelo link https (Google Sites) ou use Chrome/Edge atualizado.";
+  });
 }
 
 function mostrar(id) {
@@ -691,11 +813,23 @@ function mostrar(id) {
 
 /* ---------- Cabeçalho ---------- */
 $("tUnidade").textContent = UNIDADE;
-$("tAuditorio").textContent = AUDITORIO;
+$("tAuditorio").textContent = "Auditórios";
 
-/* ---------- Wi-Fi ---------- */
+$("auditorio").innerHTML = LOCAIS.map(function (l) {
+  return '<option value="' + esc(l) + '">Auditório - ' + esc(l) + "</option>";
+}).join("");
+
+function escolherLocal(l) {
+  LOCAL = l;
+  AUDITORIO = "Auditório - " + l;
+  $("auditorio").value = l;
+  try { localStorage.setItem("auditorioLocal", l); } catch (e) {}
+}
+
+/* ---------- Wi-Fi (mostra as redes de todos os locais) ---------- */
 $("redes").innerHTML = REDES.map(function (r, i) {
-  return '<div class="card"><div class="rot">Rede (SSID)</div><div class="val">' + esc(r.nome) + "</div>" +
+  return '<div class="card">' + (r.local ? '<div class="local">' + esc(r.local) + "</div>" : "") +
+    '<div class="rot">Rede (SSID)</div><div class="val">' + esc(r.nome) + "</div>" +
     '<div class="rot">Senha</div><div class="val"><span id="s' + i + '">' + esc(r.senha) + "</span>" +
     '<button type="button" class="mini" onclick="copiar(' + i + ', this)">Copiar</button></div>' +
     (r.obs ? '<div style="color:#5f6b78;font-size:13px">' + esc(r.obs) + "</div>" : "") + "</div>";
@@ -716,14 +850,20 @@ function copiar(i, btn) {
 
 /* ---------- Checklist ---------- */
 $("unidade").value = UNIDADE;
-$("auditorio").value = AUDITORIO;
+(function () {
+  var salvo = null;
+  try { salvo = localStorage.getItem("auditorioLocal"); } catch (e) {}
+  escolherLocal(LOCAIS.indexOf(salvo) >= 0 ? salvo : LOCAL_PADRAO);
+})();
 var agora = new Date();
 var p2 = function (n) { return ("0" + n).slice(-2); };
 $("data").value = agora.getFullYear() + "-" + p2(agora.getMonth() + 1) + "-" + p2(agora.getDate());
 $("hora").value = p2(agora.getHours()) + ":" + p2(agora.getMinutes());
 
 $("itens").innerHTML = ITENS.map(function (nome, i) {
-  return '<div class="item" id="item' + i + '"><b>' + (i + 1) + ". " + esc(nome) + "</b>" +
+  var gi = GRUPO_DO_ITEM[i];
+  var cab = (i === 0 || GRUPO_DO_ITEM[i - 1] !== gi) ? '<div class="grupo">' + esc(GRUPOS[gi].titulo) + "</div>" : "";
+  return cab + '<div class="item" id="item' + i + '"><b>' + (i + 1) + ". " + esc(nome) + "</b>" +
     '<div class="seg" id="seg' + i + '">' +
     '<label><input type="radio" name="i' + i + '" value="Conforme">Conforme</label>' +
     '<label class="nc"><input type="radio" name="i' + i + '" value="Não conforme">Não conforme</label>' +
@@ -846,6 +986,7 @@ function gerar() {
   secao("Itens verificados");
   ITENS.forEach(function (nome, i) {
     var v = marcado("i" + i);
+    if (i === 0 || GRUPO_DO_ITEM[i - 1] !== GRUPO_DO_ITEM[i]) { y += 1; linha(GRUPOS[GRUPO_DO_ITEM[i]].titulo, { negrito: true, tam: 11 }); }
     linha((i + 1) + ". " + nome + ": " + v, v === "Não conforme" ? { negrito: true, cor: [190, 30, 45] } : {});
     if (v === "Não conforme") linha("    Problema: " + $("d" + i).value.trim());
   });
