@@ -189,8 +189,9 @@
     <form id="f" onsubmit="return false">
       <h2>Identificação</h2>
       <div class="grade-id">
+        <div><label class="c">ID Chamado *</label><input type="text" id="chamado"></div>
         <div><label class="c">Nome completo do responsável *</label><input type="text" id="nome"></div>
-        <div><label class="c">Empresa / equipe *</label><input type="text" id="empresa"></div>
+        <div><label class="c">Empresa</label><input type="text" id="empresa" value="PositivoS+" readonly></div>
         <div><label class="c">Unidade</label><input type="text" id="unidade" readonly></div>
         <div><label class="c" for="auditorio">Auditório *</label><select id="auditorio" onchange="escolherLocal(this.value)"></select></div>
         <div class="duas">
@@ -214,7 +215,7 @@
         <div><label class="c">Problemas encontrados</label><textarea id="problemas" rows="3"></textarea></div>
         <div><label class="c">Observações gerais</label><textarea id="obs" rows="3"></textarea></div>
       </div>
-      <label class="c">É necessário acionar o suporte? *</label>
+      <label class="c">É necessário a Permanência do técnico? *</label>
       <div id="suporteBox" class="seg dois">
         <label class="nc"><input type="radio" name="suporte" value="Sim">Sim</label>
         <label><input type="radio" name="suporte" value="Não">Não</label>
@@ -908,8 +909,8 @@ function validar() {
   document.querySelectorAll(".pa .erro").forEach(function (el) { el.classList.remove("erro"); });
   function falta(el, texto) { el.classList.add("erro"); faltas.push(texto); }
 
+  if (!$("chamado").value.trim()) falta($("chamado"), "ID Chamado");
   if (!$("nome").value.trim()) falta($("nome"), "Nome do responsável");
-  if (!$("empresa").value.trim()) falta($("empresa"), "Empresa/equipe");
   if (!$("data").value) falta($("data"), "Data");
   if (!$("hora").value) falta($("hora"), "Horário");
   if (!marcado("tipo")) falta($("tipoBox"), "Tipo de checklist");
@@ -976,8 +977,9 @@ function gerar() {
   linha("Checklist de Verificação do Auditório", { negrito: true, tam: 16, espaco: 4 });
 
   secao("Identificação");
+  linha("ID Chamado: " + $("chamado").value.trim());
   linha("Responsável: " + $("nome").value);
-  linha("Empresa/equipe: " + $("empresa").value);
+  linha("Empresa: " + $("empresa").value);
   linha("Unidade: " + UNIDADE);
   linha("Auditório: " + AUDITORIO);
   linha("Data e horário: " + dataBR + " às " + $("hora").value);
@@ -1020,7 +1022,7 @@ function gerar() {
 
   var assunto = "Checklist — " + AUDITORIO + " — " + dataBR;
   var corpo = "Olá,\n\nSegue em anexo o checklist de verificação do auditório.\n\n" +
-    "Responsável: " + $("nome").value.trim() + "\nUnidade: " + UNIDADE + "\nAuditório: " + AUDITORIO +
+    "ID Chamado: " + $("chamado").value.trim() + "\nResponsável: " + $("nome").value.trim() + "\nEmpresa: " + $("empresa").value + "\nUnidade: " + UNIDADE + "\nAuditório: " + AUDITORIO +
     "\nData: " + dataBR + "\nTipo de verificação: " + marcado("tipo").replace(" da utilização", "") +
     "\n\nAtenciosamente,\nPortal de Auditórios.";
   $("email").href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent(assunto) + "&body=" + encodeURIComponent(corpo);
