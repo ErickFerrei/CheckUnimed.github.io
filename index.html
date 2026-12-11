@@ -190,7 +190,8 @@
       <h2>Identificação</h2>
       <div class="grade-id">
         <div><label class="c">ID Chamado *</label><input type="text" id="chamado"></div>
-        <div><label class="c">Nome completo do responsável *</label><input type="text" id="nome"></div>
+        <div><label class="c">Matrícula do técnico *</label><input type="text" id="matricula"></div>
+        <div><label class="c">Nome do técnico *</label><input type="text" id="nome"></div>
         <div><label class="c">Empresa</label><input type="text" id="empresa" value="PositivoS+" readonly></div>
         <div><label class="c">Unidade</label><input type="text" id="unidade" readonly></div>
         <div><label class="c" for="auditorio">Auditório *</label><select id="auditorio" onchange="escolherLocal(this.value)"></select></div>
@@ -910,7 +911,8 @@ function validar() {
   function falta(el, texto) { el.classList.add("erro"); faltas.push(texto); }
 
   if (!$("chamado").value.trim()) falta($("chamado"), "ID Chamado");
-  if (!$("nome").value.trim()) falta($("nome"), "Nome do responsável");
+  if (!$("matricula").value.trim()) falta($("matricula"), "Matrícula do técnico");
+  if (!$("nome").value.trim()) falta($("nome"), "Nome do técnico");
   if (!$("data").value) falta($("data"), "Data");
   if (!$("hora").value) falta($("hora"), "Horário");
   if (!marcado("tipo")) falta($("tipoBox"), "Tipo de checklist");
@@ -978,7 +980,8 @@ function gerar() {
 
   secao("Identificação");
   linha("ID Chamado: " + $("chamado").value.trim());
-  linha("Responsável: " + $("nome").value);
+  linha("Matrícula do técnico: " + $("matricula").value.trim());
+  linha("Técnico: " + $("nome").value);
   linha("Empresa: " + $("empresa").value);
   linha("Unidade: " + UNIDADE);
   linha("Auditório: " + AUDITORIO);
@@ -999,7 +1002,7 @@ function gerar() {
   linha("Necessidade de acionamento do suporte: " + marcado("suporte"));
 
   secao("Confirmação");
-  linha("Confirmado eletronicamente por " + $("nome").value.trim() + " em " + dataBR + " às " + $("hora").value + ".");
+  linha("Confirmado eletronicamente pelo técnico " + $("nome").value.trim() + " (matrícula " + $("matricula").value.trim() + ") em " + dataBR + " às " + $("hora").value + ".");
   y += 12;
   if (y > 270) { doc.addPage(); cabecalho(); y += 10; }
   doc.line(M, y, M + 90, y);
@@ -1022,7 +1025,7 @@ function gerar() {
 
   var assunto = "Checklist — " + AUDITORIO + " — " + dataBR;
   var corpo = "Olá,\n\nSegue em anexo o checklist de verificação do auditório.\n\n" +
-    "ID Chamado: " + $("chamado").value.trim() + "\nResponsável: " + $("nome").value.trim() + "\nEmpresa: " + $("empresa").value + "\nUnidade: " + UNIDADE + "\nAuditório: " + AUDITORIO +
+    "ID Chamado: " + $("chamado").value.trim() + "\nMatrícula do técnico: " + $("matricula").value.trim() + "\nTécnico: " + $("nome").value.trim() + "\nEmpresa: " + $("empresa").value + "\nUnidade: " + UNIDADE + "\nAuditório: " + AUDITORIO +
     "\nData: " + dataBR + "\nTipo de verificação: " + marcado("tipo").replace(" da utilização", "") +
     "\n\nAtenciosamente,\nPortal de Auditórios.";
   $("email").href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent(assunto) + "&body=" + encodeURIComponent(corpo);
