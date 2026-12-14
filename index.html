@@ -227,11 +227,9 @@
       <div id="msg" class="msg"></div>
       <button type="button" class="bt pri" onclick="gerar()">Gerar PDF</button>
       <div id="depois" hidden>
-        <div class="grade-bt">
+        <div>
           <a id="abrir" class="bt sec" target="_blank">Abrir / baixar PDF</a>
-          <a id="email" class="bt sec" target="_blank">Abrir e-mail para envio</a>
         </div>
-        <p style="font-size:13px;color:#555">No e-mail, anexe o PDF baixado antes de enviar.</p>
       </div>
     </form>
   </div>
@@ -647,7 +645,6 @@ var LOCAL_PADRAO = "Sede Administrativa";
 var AUDITORIO = "Auditório"; // é completado com o local escolhido (ex.: "Auditório - CIAS")
 var LOCAL = LOCAL_PADRAO;
 var UNIDADE   = "Unimed Maceió";
-var EMAIL     = "checklist.auditorios@exemplo.com.br";
 
 // As senhas ficam guardadas só como hash PBKDF2-SHA256 (com sal e 310.000 iterações), nunca em texto.
 // Para trocar uma senha: abra a página, aperte F12 > Console, digite  gerarHashSenha("NovaSenha")
@@ -961,52 +958,165 @@ function gerar() {
     doc.setFillColor(16, 212, 81).rect(0, 22.6, 210, 0.8, "F");
     y = 32;
   }
-  function linha(texto, opc) {
-    opc = opc || {};
-    doc.setFont("helvetica", opc.negrito ? "bold" : "normal").setFontSize(opc.tam || 10);
-    if (opc.cor) doc.setTextColor.apply(doc, opc.cor);
-    doc.splitTextToSize(limpa(texto), LARG).forEach(function (l) {
-      if (y > 280) { doc.addPage(); cabecalho(); }
-      doc.text(l, M, y);
-      y += (opc.tam || 10) * 0.5;
-    });
-    doc.setTextColor(0);
-    y += opc.espaco || 1;
+  // ----- Paleta e utilitários do PDF -----
+  var VERDE = [0, 119, 76], VERDE_CLARO = [232, 245, 238], ESCURO = [33, 37, 41], CINZA = [108, 117, 125];
+  var STATUS = {
+    "Conforme":      { txt: [0, 110, 60],  bg: [214, 240, 224] },
+    "Não conforme":  { txt: [176, 24, 40], bg: [251, 224, 227] },
+    "Não aplicável": { txt: [90, 96, 104], bg: [233, 236, 239] },
+    "Sim":           { txt: [160, 82, 0],  bg: [255, 237, 207] },
+    "Não":           { txt: [0, 110, 60],  bg: [214, 240, 224] }
+  };
+  var LIMITE = 278;
+
+  function fonte(estilo, tam, cor) {
+    doc.setFont("helvetica", estilo).setFontSize(tam);
+    doc.setTextColor.apply(doc, cor || ESCURO);
   }
-  function secao(t) { y += 3; linha(t, { negrito: true, tam: 12, espaco: 2, cor: [0, 119, 76] }); }
+  function quebra(altura) { if (y + altura > LIMITE) { doc.addPage(); cabecalho(); } }
+  function linhas(texto, larg, estilo, tam) { fonte(estilo, tam); return doc.splitTextToSize(limpa(texto), larg); }
+  // Etiqueta colorida (resposta). x é a borda esquerda, ou a direita se dir = true. yb é a linha de base do texto.
+  function etiqueta(texto, x, yb, cor, dir) {
+    var t = limpa(texto);
+    fonte("bold", 8.5, cor.txt);
+    var w = doc.getTextWidth(t) + 6, x0 = dir ? x - w : x;
+    doc.setFillColor.apply(doc, cor.bg);
+    doc.roundedRect(x0, yb - 3.9, w, 5.6, 1.6, 1.6, "F");
+    doc.text(t, x0 + 3, yb);
+    return w;
+  }
+  // "seguinte" = altura do que vem logo abaixo do título, para o título nunca ficar sozinho no fim da página.
+  function secao(t, seguinte) {
+    quebra(13 + (seguinte || 12));
+    y += 5;
+    fonte("bold", 11.5, VERDE);
+    doc.text(limpa(t).toUpperCase(), M, y);
+    doc.setDrawColor(0, 155, 99).setLineWidth(0.5).line(M, y + 2, M + LARG, y + 2);
+    y += 8;
+  }
 
   cabecalho();
-  linha("Checklist de Verificação do Auditório", { negrito: true, tam: 16, espaco: 4 });
 
+  // ----- Título -----
+  fonte("bold", 16, ESCURO);
+  doc.text(limpa("Checklist de Verificação do Auditório"), M, y);
+  y += 6;
+  fonte("normal", 9.5, CINZA);
+  doc.text(limpa(AUDITORIO + "  ·  " + dataBR + " às " + $("hora").value + "  ·  Chamado " + $("chamado").value.trim()), M, y);
+  y += 4;
+
+  // ----- Identificação: quadro em duas colunas -----
   secao("Identificação");
-  linha("ID Chamado: " + $("chamado").value.trim());
-  linha("Matrícula do técnico: " + $("matricula").value.trim());
-  linha("Técnico: " + $("nome").value);
-  linha("Empresa: " + $("empresa").value);
-  linha("Unidade: " + UNIDADE);
-  linha("Auditório: " + AUDITORIO);
-  linha("Data e horário: " + dataBR + " às " + $("hora").value);
-  linha("Tipo de inspeção: " + marcado("tipo"));
+  var campos = [
+    ["ID Chamado", $("chamado").value.trim()],     ["Data e horário", dataBR + " às " + $("hora").value],
+    ["Técnico", $("nome").value.trim()],           ["Matrícula do técnico", $("matricula").value.trim()],
+    ["Empresa", $("empresa").value],               ["Unidade", UNIDADE],
+    ["Auditório", AUDITORIO],                      ["Tipo de inspeção", marcado("tipo")]
+  ];
+  var COL = LARG / 2, PAD = 4, filas = [];
+  for (var c = 0; c < campos.length; c += 2) {
+    var a = linhas(campos[c][1], COL - PAD * 2, "bold", 10.5);
+    var b = linhas(campos[c + 1][1], COL - PAD * 2, "bold", 10.5);
+    filas.push({ a: a, b: b, h: 6 + Math.max(a.length, b.length) * 4.8 });
+  }
+  var altQuadro = PAD + filas.reduce(function (s, f) { return s + f.h; }, 0);
+  quebra(altQuadro);
+  doc.setFillColor(246, 248, 247).setDrawColor(222, 226, 230).setLineWidth(0.3);
+  doc.roundedRect(M, y, LARG, altQuadro, 2, 2, "FD");
+  var yq = y + PAD;
+  filas.forEach(function (f, k) {
+    [[campos[k * 2][0], f.a, M + PAD], [campos[k * 2 + 1][0], f.b, M + COL + PAD]].forEach(function (cel) {
+      fonte("normal", 8, CINZA);
+      doc.text(limpa(cel[0]).toUpperCase(), cel[2], yq + 3);
+      fonte("bold", 10.5, ESCURO);
+      cel[1].forEach(function (l, n) { doc.text(l, cel[2], yq + 7.8 + n * 4.8); });
+    });
+    yq += f.h;
+  });
+  y += altQuadro + 2;
 
-  secao("Itens verificados");
+  // ----- Itens verificados: tabela com respostas coloridas -----
+  secao("Itens verificados", 30);
+  var cont = { "Conforme": 0, "Não conforme": 0, "Não aplicável": 0 };
+  ITENS.forEach(function (n, i) { cont[marcado("i" + i)]++; });
+  var xr = M;
+  [["Conforme", " conforme"], ["Não conforme", " não conforme"], ["Não aplicável", " não se aplica"]].forEach(function (r) {
+    xr += etiqueta(cont[r[0]] + r[1], xr, y, STATUS[r[0]]) + 3;
+  });
+  y += 7;
+
+  var LARG_TXT = LARG - 46, zebra = 0;
   ITENS.forEach(function (nome, i) {
     var v = marcado("i" + i);
-    if (i === 0 || GRUPO_DO_ITEM[i - 1] !== GRUPO_DO_ITEM[i]) { y += 1; linha(GRUPOS[GRUPO_DO_ITEM[i]].titulo, { negrito: true, tam: 11 }); }
-    linha((i + 1) + ". " + nome + ": " + v, v === "Não conforme" ? { negrito: true, cor: [190, 30, 45] } : {});
-    if (v === "Não conforme") linha("    Problema: " + $("d" + i).value.trim());
+    var novoGrupo = i === 0 || GRUPO_DO_ITEM[i - 1] !== GRUPO_DO_ITEM[i];
+    var tl = linhas((i + 1) + ". " + nome, LARG_TXT, "normal", 9.5);
+    var pl = v === "Não conforme" ? linhas("Problema: " + $("d" + i).value.trim(), LARG_TXT, "italic", 9) : [];
+    var h = Math.max(7, 2.8 + tl.length * 4.4 + pl.length * 4.2 + (pl.length ? 1 : 0));
+
+    if (novoGrupo) {
+      quebra(8 + h);
+      doc.setFillColor.apply(doc, VERDE_CLARO);
+      doc.rect(M, y, LARG, 7, "F");
+      doc.setFillColor.apply(doc, VERDE);
+      doc.rect(M, y, 1.2, 7, "F");
+      fonte("bold", 10, VERDE);
+      doc.text(limpa(GRUPOS[GRUPO_DO_ITEM[i]].titulo), M + 4, y + 4.8);
+      y += 7;
+      zebra = 0;
+    } else {
+      quebra(h);
+    }
+
+    if (v === "Não conforme") doc.setFillColor(253, 242, 243);
+    else if (zebra % 2) doc.setFillColor(248, 249, 250);
+    else doc.setFillColor(255, 255, 255);
+    doc.rect(M, y, LARG, h, "F");
+    doc.setDrawColor(233, 236, 239).setLineWidth(0.2).line(M, y + h, M + LARG, y + h);
+
+    fonte("normal", 9.5, ESCURO);
+    tl.forEach(function (l, n) { doc.text(l, M + 3, y + 4.8 + n * 4.4); });
+    fonte("italic", 9, STATUS["Não conforme"].txt);
+    pl.forEach(function (l, n) { doc.text(l, M + 3, y + 4.8 + tl.length * 4.4 + 0.6 + n * 4.2); });
+    etiqueta(v === "Não aplicável" ? "Não se aplica" : v, M + LARG - 3, y + 4.8, STATUS[v], true);
+
+    y += h;
+    zebra++;
   });
 
+  // ----- Observações -----
   secao("Observações");
-  linha("Problemas encontrados: " + ($("problemas").value.trim() || "Nenhum"));
-  linha("Observações gerais: " + ($("obs").value.trim() || "Nenhuma"));
-  linha("Necessidade de acionamento do suporte: " + marcado("suporte"));
+  function bloco(rotulo, texto) {
+    var tl = linhas(texto, LARG - 6, "normal", 10);
+    quebra(6 + tl.length * 4.8);
+    fonte("bold", 8, CINZA);
+    doc.text(limpa(rotulo).toUpperCase(), M, y);
+    fonte("normal", 10, ESCURO);
+    tl.forEach(function (l, n) { doc.text(l, M, y + 5 + n * 4.8); });
+    y += 7 + tl.length * 4.8;
+  }
+  bloco("Problemas encontrados", $("problemas").value.trim() || "Nenhum");
+  bloco("Observações gerais", $("obs").value.trim() || "Nenhuma");
+  quebra(10);
+  fonte("bold", 8, CINZA);
+  doc.text(limpa("Necessidade de acionamento do suporte").toUpperCase(), M, y);
+  etiqueta(marcado("suporte"), M, y + 6, STATUS[marcado("suporte")]);
+  y += 10;
 
-  secao("Confirmação");
-  linha("Confirmado eletronicamente pelo técnico " + $("nome").value.trim() + " (matrícula " + $("matricula").value.trim() + ") em " + dataBR + " às " + $("hora").value + ".");
-  y += 12;
-  if (y > 270) { doc.addPage(); cabecalho(); y += 10; }
-  doc.line(M, y, M + 90, y);
-  doc.setFontSize(8).text("Assinatura", M, y + 4);
+  // ----- Confirmação eletrônica -----
+  var conf = linhas("Confirmado eletronicamente pelo técnico " + $("nome").value.trim() + " (matrícula " +
+    $("matricula").value.trim() + ") em " + dataBR + " às " + $("hora").value +
+    ". O técnico declarou que realizou esta inspeção e que as informações são verdadeiras.", LARG - 12, "normal", 9.5);
+  var hc = 11 + conf.length * 4.6;
+  secao("Confirmação", hc);
+  doc.setFillColor.apply(doc, VERDE_CLARO);
+  doc.roundedRect(M, y, LARG, hc, 2, 2, "F");
+  doc.setFillColor.apply(doc, VERDE);
+  doc.rect(M, y, 1.5, hc, "F");
+  fonte("bold", 10.5, VERDE);
+  doc.text(limpa("Confirmação eletrônica"), M + 6, y + 6);
+  fonte("normal", 9.5, ESCURO);
+  conf.forEach(function (l, n) { doc.text(l, M + 6, y + 11.5 + n * 4.6); });
+  y += hc;
 
   var total = doc.getNumberOfPages();
   for (var pg = 1; pg <= total; pg++) {
@@ -1022,13 +1132,6 @@ function gerar() {
 
   try { doc.save(arquivo); } catch (e) { /* se o Google Sites bloquear, use o botão Abrir */ }
   $("abrir").href = URL.createObjectURL(doc.output("blob"));
-
-  var assunto = "Checklist — " + AUDITORIO + " — " + dataBR;
-  var corpo = "Olá,\n\nSegue em anexo o checklist de verificação do auditório.\n\n" +
-    "ID Chamado: " + $("chamado").value.trim() + "\nMatrícula do técnico: " + $("matricula").value.trim() + "\nTécnico: " + $("nome").value.trim() + "\nEmpresa: " + $("empresa").value + "\nUnidade: " + UNIDADE + "\nAuditório: " + AUDITORIO +
-    "\nData: " + dataBR + "\nTipo de verificação: " + marcado("tipo").replace(" da utilização", "") +
-    "\n\nAtenciosamente,\nPortal de Auditórios.";
-  $("email").href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent(assunto) + "&body=" + encodeURIComponent(corpo);
 
   $("depois").hidden = false;
   $("msg").className = "msg bom";
